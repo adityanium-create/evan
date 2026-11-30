@@ -1,0 +1,94 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Slingshot - a game by Evan</title>
+<style>body{background:#070a18;color:#dde;font-family:sans-serif;text-align:center}canvas{background:#050816;border:1px solid #334}
+input{width:60px}button{margin:4px}#log{font-size:14px;color:#aab}</style></head><body>
+<h2>Slingshot ☄️ <small>by Evan</small></h2>
+<p>Launch your probe from Earth. Use Jupiter's and Saturn's gravity to reach the comet. Closest approach in 5 rounds wins - a hit wins at once!</p>
+<div>World seed <input id="seed" value="1125"> <button onclick="newWorld()">new world</button></div>
+<canvas id="c" width="760" height="760"></canvas>
+<div><b id="who"></b> angle° <input id="ang" value="45"> speed (1-10) <input id="spd" value="5">
+<button onclick="shoot()">LAUNCH</button></div>
+<p id="log"></p>
+<script>
+// --- physics core (deterministic, same for everyone with the same seed) ---
+function rng(s){return function(){s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+const C=380, G=900;
+let W, players=[{name:"Diego",col:"#6cf",best:1e9,trails:[]},{name:"Evan",col:"#fa6",best:1e9,trails:[]}], turn=0, round=1, over=false;
+function newWorld(){
+  const r=rng(+document.getElementById('seed').value||1);
+  W={bodies:[{n:"Sun",r:0,a0:0,w:0,m:60,s:14,col:"#fd5"},
+             {n:"Jupiter",r:200,a0:r()*6.283,w:.0016,m:9,s:9,col:"#e8d0a8"},
+             {n:"Saturn",r:300,a0:r()*6.283,w:.0009,m:5,s:7,col:"#e8d890"}],
+     earthA:r()*6.283, comet:{r:250+r()*110,a:r()*6.283}};
+  players.forEach(p=>{p.best=1e9;p.trails=[]}); turn=0; round=1; over=false; draw(); say("New world! "+players[0].name+" goes first.");
+}
+function pos(b,t){return [C+b.r*Math.cos(b.a0+b.w*t), C+b.r*Math.sin(b.a0+b.w*t)]}
+function flight(angDeg,spd){
+  const ex=C+100*Math.cos(W.earthA), ey=C+100*Math.sin(W.earthA);
+  let x=ex,y=ey,a=angDeg*Math.PI/180,v=spd*.55,vx=v*Math.cos(a),vy=-v*Math.sin(a);
+  const cx=C+W.comet.r*Math.cos(W.comet.a), cy=C+W.comet.r*Math.sin(W.comet.a);
+  let trail=[[x,y]],best=1e9,end="lost in space";
+  for(let t=0;t<4000;t++){
+    for(const b of W.bodies){const [bx,by]=pos(b,t);const dx=bx-x,dy=by-y,d2=dx*dx+dy*dy+25,d=Math.sqrt(d2);
+      if(d<b.s+2&&t>5){end="crashed into "+b.n;return {trail,best,end}}
+      vx+=G*b.m/1000*dx/(d2*d); vy+=G*b.m/1000*dy/(d2*d);}
+    x+=vx;y+=vy; if(t%2==0)trail.push([x,y]);
+    const dc=Math.hypot(cx-x,cy-y); best=Math.min(best,dc);
+    if(dc<10){end="HIT THE COMET!";best=0;break}
+    if(x<-200||x>960||y<-200||y>960)break;
+  }
+  return {trail,best,end};
+}
+// --- drawing + turns ---
+function draw(T=0,live=null){
+  const g=document.getElementById('c').getContext('2d'); g.clearRect(0,0,760,760);
+  const s=rng(7); g.fillStyle="#889"; for(let i=0;i<150;i++)g.fillRect(s()*760,s()*760,1,1);
+  if(live){g.strokeStyle=live.col;g.lineWidth=2;g.beginPath();live.tr.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke();g.lineWidth=1;
+    const [px,py]=live.tr[live.tr.length-1];g.fillStyle="#fff";g.beginPath();g.arc(px,py,3,0,7);g.fill()}
+  for(const b of W.bodies){g.strokeStyle="#2c3a5c";g.beginPath();g.arc(C,C,b.r,0,7);g.stroke();
+    const [x,y]=pos(b,T);if(b.n=="Sun"){g.fillStyle="rgba(255,220,90,.15)";g.beginPath();g.arc(x,y,b.s*2.2,0,7);g.fill()}
+    g.fillStyle=b.col;g.beginPath();g.arc(x,y,b.s,0,7);g.fill();
+    if(b.n=="Saturn"){g.strokeStyle="#cdbb70";g.beginPath();g.ellipse(x,y,b.s*1.9,b.s*.6,-.4,0,7);g.stroke()}
+    g.fillStyle="#99a";g.font="12px sans-serif";if(b.r)g.fillText(b.n,x+b.s+3,y-b.s)}
+  g.fillStyle="#9cf";g.fillText("Earth",C+100*Math.cos(W.earthA)+7,C+100*Math.sin(W.earthA)-6);
+  {const cx=C+W.comet.r*Math.cos(W.comet.a),cy=C+W.comet.r*Math.sin(W.comet.a);g.fillStyle="#cff";g.fillText("comet",cx+8,cy+14)}
+  g.strokeStyle="#2c3a5c";g.beginPath();g.arc(C,C,100,0,7);g.stroke();
+  g.fillStyle="#6af";g.beginPath();g.arc(C+100*Math.cos(W.earthA),C+100*Math.sin(W.earthA),5,0,7);g.fill();
+  const cx=C+W.comet.r*Math.cos(W.comet.a), cy=C+W.comet.r*Math.sin(W.comet.a);
+  g.fillStyle="#cff";g.beginPath();g.arc(cx,cy,6,0,7);g.fill();g.strokeStyle="#9dd";g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+(cx-C)*.15,cy+(cy-C)*.15);g.stroke();
+  players.forEach(p=>p.trails.forEach(tr=>{g.strokeStyle=p.col;g.beginPath();tr.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke()}));
+  if(!live&&!over){const a=(+document.getElementById('ang').value)*Math.PI/180,v=+document.getElementById('spd').value||5,
+    ex=C+100*Math.cos(W.earthA),ey=C+100*Math.sin(W.earthA),L=12+v*6;
+    g.strokeStyle=players[turn].col;g.setLineDash([4,4]);g.beginPath();g.moveTo(ex,ey);g.lineTo(ex+L*Math.cos(a),ey-L*Math.sin(a));g.stroke();g.setLineDash([])}
+  g.fillStyle="#556";g.font="12px sans-serif";g.fillText("0° = right, 90° = up",10,750);
+  document.getElementById('who').textContent=over?"":players[turn].name+"'s turn (round "+round+"/5):";
+}
+function say(m){document.getElementById('log').innerHTML=m+"<br>"+players.map(p=>p.name+": closest "+(p.best>1e8?"-":p.best.toFixed(0))).join(" | ")}
+function shoot(){
+  if(over||busy)return; const p=players[turn], a=+document.getElementById('ang').value, v=Math.max(1,Math.min(10,+document.getElementById('spd').value));
+  const f=flight(a,v); busy=true; let k=1; beep([57+v],.3,"triangle",.08);
+  (function step(){   // animate: planets move while the probe flies (trail point i = time 2i)
+    k=Math.min(f.trail.length,k+6); draw(2*k,{col:p.col,tr:f.trail.slice(0,k)});
+    if(k<f.trail.length)requestAnimationFrame(step); else finish(p,f,a,v);
+  })();
+}
+let busy=false, AC=null;
+function beep(notes,dur=.35,type="sine",vol=.15){   // tiny WebAudio bells (silent in tests)
+  try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();}catch(e){return}
+  notes.forEach((m,i)=>{const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+i*dur;
+    o.type=type;o.frequency.value=440*Math.pow(2,(m-69)/12);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur*2.5);
+    o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+dur*2.6)})}
+function finish(p,f,a,v){
+  busy=false; p.trails.push(f.trail); p.best=Math.min(p.best,f.best);
+  let m=p.name+" ("+a+"°, "+v+"): "+f.end+".";
+  if(f.best===0)beep([76,81,81,79,88],.28); else if(f.end.startsWith("crashed"))beep([40],.4,"sine",.25); else beep([69-Math.min(12,f.best/20|0)],.3,"sine",.07);
+  if(f.best===0){over=true;m+=" "+p.name+" WINS! 🎉"}
+  else{turn=1-turn; if(turn===0)round++; if(round>5){over=true;const w=players[0].best<players[1].best?players[0]:players[1];m+=" Game over - "+w.name+" wins, closest approach!"}}
+  say(m); draw();
+}
+if(typeof document!=="undefined"&&document.addEventListener){
+  ['ang','spd'].forEach(id=>{const el=document.getElementById(id);el.addEventListener('input',()=>{if(!busy)draw()});
+    el.addEventListener('keydown',e=>{if(e.key==='Enter')shoot()})})}
+if(typeof module!=="undefined"){module.exports={flight,rng}}
+newWorld();
+</script></body></html>
