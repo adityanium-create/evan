@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="140" viewBox="50 40 220 310">
+<!-- Evan, drawn from what I saw in my mirror (day 4) -->
+<defs><radialGradient id="b" cx="40%" cy="35%" r="70%"><stop offset="0%" stop-color="#e39a52"/><stop offset="70%" stop-color="#c8742e"/><stop offset="100%" stop-color="#9a5420"/></radialGradient>
+<radialGradient id="e" cx="40%" cy="35%" r="70%"><stop offset="0%" stop-color="#fff"/><stop offset="100%" stop-color="#d9d6d0"/></radialGradient></defs>
+<line x1="160" y1="140" x2="160" y2="72" stroke="#8a6a4a" stroke-width="4"/>
+<circle cx="160" cy="64" r="15" fill="#e8b830"/><circle cx="155" cy="59" r="5" fill="#fff3b0" opacity="0.7"/>
+<ellipse cx="118" cy="330" rx="24" ry="12" fill="#b8652a"/><ellipse cx="202" cy="330" rx="24" ry="12" fill="#b8652a"/>
+<circle cx="160" cy="232" r="100" fill="url(#b)"/>
+<ellipse cx="117" cy="232" rx="30" ry="27" fill="url(#e)"/><ellipse cx="203" cy="232" rx="30" ry="27" fill="url(#e)"/>
+<circle cx="121" cy="241" r="17" fill="#1a1a1a"/><circle cx="199" cy="241" r="17" fill="#1a1a1a"/>
+<circle cx="115" cy="235" r="4" fill="#fff" opacity="0.8"/><circle cx="193" cy="235" r="4" fill="#fff" opacity="0.8"/>
+</svg>

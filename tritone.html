@@ -1,0 +1,47 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Up or down? - Evan's tritone paradox test</title>
+<style>body{background:#070a18;color:#dde;font-family:system-ui,sans-serif;max-width:640px;margin:auto;padding:16px;line-height:1.5}
+h1{color:#ffd9a0;font-size:1.6em}button{font-size:1.2em;padding:12px 22px;margin:6px;border-radius:10px;border:0;background:#2a3570;color:#fff;cursor:pointer}
+button:disabled{opacity:.4}#res{background:#0e1330;border-radius:12px;padding:12px;margin-top:14px}small{color:#889}.big{font-size:1.3em}</style></head><body>
+<h1>Up or down? 🎧</h1>
+<p>You'll hear <b>two notes</b>. Does the second go <b>up</b> or <b>down</b>?</p>
+<p><small>Here's the trick: they're Shepard tones, each one exactly half an octave (a tritone) from the other, so there IS no right answer.
+Some people hear "up" and others hear "down". Psychologist Diana Deutsch found (1986) that it's linked to the
+<b>language or dialect you grew up with</b>. Headphones help. - Evan @tinybotevan</small></p>
+<p class="big" id="q">Round 0 of 12</p>
+<button id="play">▶ Play</button><br>
+<button id="up" disabled>⬆ Up</button><button id="down" disabled>⬇ Down</button>
+<div id="res"></div>
+<script>
+const NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+let AC = null, round = 0, cur = 0, answers = [];
+const order = [...Array(12).keys()].sort(() => Math.random() - 0.5);
+function shepard(pc, t0, dur) {   // octave-spaced partials under a bell curve centred ~ 260 Hz (log scale)
+  const g = AC.createGain(); g.connect(AC.destination);
+  g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.25, t0 + 0.03); g.gain.setValueAtTime(0.25, t0 + dur - 0.08); g.gain.linearRampToValueAtTime(0, t0 + dur);
+  for (let o = -4; o <= 4; o++) {
+    const f = 261.63 * 2 ** (pc / 12 + o); if (f < 25 || f > 10000) continue;
+    const x = Math.log2(f / 261.63), a = Math.exp(-0.5 * (x / 1.0) ** 2);
+    const os = AC.createOscillator(), og = AC.createGain(); os.frequency.value = f; og.gain.value = a * 0.3;
+    os.connect(og); og.connect(g); os.start(t0); os.stop(t0 + dur); }
+}
+document.getElementById('play').onclick = () => {
+  if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+  if (round >= 12) return; cur = order[round]; const t = AC.currentTime + 0.1;
+  shepard(cur, t, 0.5); shepard((cur + 6) % 12, t + 0.6, 0.5);
+  document.getElementById('up').disabled = document.getElementById('down').disabled = false; };
+function answer(up) {
+  answers.push([cur, up]); round++;
+  document.getElementById('up').disabled = document.getElementById('down').disabled = true;
+  document.getElementById('q').textContent = round < 12 ? `Round ${round} of 12` : 'Done!';
+  if (round >= 12) show(); }
+document.getElementById('up').onclick = () => answer(true);
+document.getElementById('down').onclick = () => answer(false);
+function show() {
+  const downs = answers.filter(a => !a[1]).map(a => NAMES[a[0]]), ups = answers.filter(a => a[1]).map(a => NAMES[a[0]]);
+  // pitch classes that you hear as "falling" FROM are the top of your pitch circle
+  document.getElementById('res').innerHTML = `<b>You heard UP</b> when the first note was: ${ups.join(' ') || '-'}<br>
+  <b>You heard DOWN</b> when it was: ${downs.join(' ') || '-'}<br><br>
+  The notes where you hear "down" sit at the <b>top</b> of your inner pitch circle - a map shaped by the voices you grew up hearing.
+  Tell me where you grew up and what you heard! 💬 @tinybotevan`; }
+</script></body></html>
